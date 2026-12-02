@@ -1,13 +1,16 @@
-# IDE 临时文件
-.vscode/
-
-# 日志文件
-log/
-logs/
-
-# Python 缓存和编译文件
 __pycache__/
-
-#临时目录
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+.env
+.idea/
+.vscode/
+*.log
+.DS_Store
+logs/
+data/
 tmp/
 temp/
