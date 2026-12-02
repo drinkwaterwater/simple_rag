@@ -24,28 +24,30 @@ mcp: FastMCP = FastMCP(name="rag-mcp")
 
 
 @mcp.tool
-def index_doc(source_path: str) -> dict[str, Any]:
-    """索引本地文档到向量库（集合名由服务端配置固定，标题自动取文件名）。
+def index_doc(source_path: str, collection: str) -> dict[str, Any]:
+    """索引本地文档到向量库。
 
     Args:
         source_path: 待索引文件在服务端本机的路径。
+        collection: 集合名前缀。
 
     Returns:
         {status: 'ok', doc_id, chunk_num} / {status: 'duplicate', duplicate_of} /
         {status: 'error', err_msg}。
     """
     try:
-        return rag.index_doc(source_path)
+        return rag.index_doc(source_path, collection)
     except Exception as e:
         return {"status": "error", "err_msg": str(e)}
 
 
 @mcp.tool
-def retrieve(query: str, top_k: int | None = None) -> dict[str, Any]:
+def retrieve(query: str, collection: str, top_k: int | None = None) -> dict[str, Any]:
     """语义检索并生成答案。
 
     Args:
         query: 查询文本。
+        collection: 集合名前缀。
         top_k: 最大返回上下文条数，None 时取服务端配置 rag.retrieval.top_k。
 
     Returns:
@@ -53,7 +55,7 @@ def retrieve(query: str, top_k: int | None = None) -> dict[str, Any]:
     """
     try:
         return cast(dict[str, Any], rag.retrieve(
-            query, top_k=top_k, streaming=False
+            query, collection, top_k=top_k, streaming=False
         ))
     except Exception as e:
         return {"status": "error", "err_msg": str(e)}

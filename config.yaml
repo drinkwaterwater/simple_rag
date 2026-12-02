@@ -9,10 +9,7 @@ base:
       url: http://localhost:26333                     # Qdrant 向量库地址
 
 rag:
-  collections:
-    chunks: rag_chunks                                # 子块向量集合
-    parents: rag_parents                              # 父块全文集合
-    meta: rag_meta                                    # 文档元信息集合
+  collection_prefix: rag                              # 集合名前缀
   llm:
     chat_model: deepseek-v4.1-flash                   # RAG 问答模型名
     base_url: https://dashscope.aliyuncs.com/compatible-mode/v1    # OpenAI 兼容端点

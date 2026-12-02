@@ -82,7 +82,7 @@ def load_node(state: IndexState) -> dict[str, Any]:
         content: str = _chunking.load(path)
         if not content.strip():
             return {"status": "error", "err_msg": "文件内容为空"}
-        doc_id: str = f"{state['collection'].chunks[:3]}-{uuid.uuid4().hex[:8]}"
+        doc_id: str = f"{state['collection'].prefix[:8]}-{uuid.uuid4().hex[:8]}"
         file_name: str = path.name
         return {
             "content": content,

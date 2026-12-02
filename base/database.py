@@ -52,11 +52,24 @@ SPARSE_VECTOR: str = "sparse"
 
 @dataclass(frozen=True)
 class Collections:
-    """一次索引/检索涉及的三张集合表的实际名称（由配置显式给出）。"""
+    """一次索引/检索涉及的三张集合表，由集合名前缀派生为 {prefix}_chunks/_parents/_meta。"""
 
-    chunks: str
-    parents: str
-    meta: str
+    prefix: str
+
+    @property
+    def chunks(self) -> str:
+        """子块向量集合名。"""
+        return f"{self.prefix}_chunks"
+
+    @property
+    def parents(self) -> str:
+        """父块全文集合名。"""
+        return f"{self.prefix}_parents"
+
+    @property
+    def meta(self) -> str:
+        """文档元信息集合名。"""
+        return f"{self.prefix}_meta"
 
 
 def _doc_point_id(doc_id: str) -> str:
