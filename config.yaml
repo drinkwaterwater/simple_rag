@@ -1,0 +1,38 @@
+base:
+  log:
+    level: INFO                                       # 日志级别
+    file: data/logs/rag.log                           # 日志文件路径
+    max_bytes: 2000000                                # 单个日志文件上限（字节）
+    backup_count: 5                                   # 保留的历史日志文件数
+  database:
+    qdrant:
+      url: http://localhost:26333                     # Qdrant 向量库地址
+
+rag:
+  collection_prefix: rag                              # 集合名前缀
+  llm:
+    # chat_model: deepseek-v4.1-flash                   # RAG 问答模型名
+    # base_url: https://dashscope.aliyuncs.com/compatible-mode/v1    # OpenAI 兼容端点
+    # api_key_env: API_KEY                              # 读取 API KEY 的环境变量名
+    chat_model: qwen3.8-max
+    base_url: https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1    # 阿里云 Token Plan 订阅模型
+    api_key_env: TOKEN_PLAN_API_KEY
+  model_dir: D:\\ai-project\\models                   # 本地模型根目录
+  embedding:
+    dense_model: BAAI/bge-large-zh-v1.5               # 稠密向量模型
+    sparse_model: Qdrant/bm25                         # 稀疏向量（BM25）模型
+  reranker:
+    rerank_model: Qwen/Qwen3-Reranker-0.6B            # 精排 cross-encoder 模型
+  chunking:
+    chunk_size: 256                                   # 子块大小
+    chunk_overlap: 32                                 # 相邻子块重叠大小
+  retrieval:
+    dense_candidate_limit: 30                         # 稠密路召回候选数
+    sparse_candidate_limit: 10                        # 稀疏路召回候选数
+    hybrid_candidate_limit: 10                        # RRF 融合后送入精排的候选数
+    score_threshold: 0.8                              # 精排分过滤阈值
+    top_k: 5                                          # 最终返回的最大上下文条数
+
+mcp:
+  host: 127.0.0.1                                     # MCP 服务监听地址
+  port: 9933                                          # MCP 服务端口
