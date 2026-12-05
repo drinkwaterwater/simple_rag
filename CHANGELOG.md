@@ -11,3 +11,5 @@
   - **可观测性**：新增 `rag/trace.py` 基于 LangGraph/LangChain 回调的通用节点观测框架（`NodeTraceHandler` + 可插拔 `NodeObserver`，内置 `TimingObserver`），统一采集两条链路各节点耗时，链路结束时由 `report()` 写入日志文件（不在终端显示）；各模型加载前向 stderr 打印中文进度提示，便于确认正在加载哪个模型。
   - **依赖**：`requirements.txt` 与代码对齐（含 prompt_toolkit 命令/路径补全、fastmcp 升级至 3.x 并适配 `FastMCP()` 构造函数不再接受 host/port 的变更，改由 `run(transport="http", host, port)` 传入）。
   - **文档**：`AGENTS.md` 项目说明、`rag_test/questions.md` 测试问题清单及配套样例文档（3 篇 Markdown + 3 篇 PDF）。
+- [2026-12-05] 新增文档管理功能：数据层支持列举文档名与按文件名级联删除（chunks/parents/meta 三集合），CLI 增加 `/list`、`/delete` 命令并支持文档名 Tab 补全；修复等待动画因中文字符宽度导致的行尾残影，LLM 配置切换至阿里云 Token Plan 端点。
+- [2026-12-05] 文档与体验优化：新增 README（环境要求放开 Qdrant 安装方式、本地模型作用表格、父子切块机制说明），统一部署描述不与特定模型服务商绑定；MCP 启动增加资源加载中文提示。

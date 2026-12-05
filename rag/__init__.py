@@ -104,3 +104,37 @@ def list_collections() -> list[str]:
         集合名称字符串列表。
     """
     return _database.list_collections()
+
+
+def list_docs(collection: str | None = None) -> list[str]:
+    """列出知识库中所有已索引文档的文件名。
+
+    Args:
+        collection: 集合名前缀，None 时取配置的默认前缀 rag.collection_prefix。
+
+    Returns:
+        按字典序排序的文件名列表。
+    """
+    return _database.list_doc_names(_resolve_collections(collection))
+
+
+def delete_doc(file_name: str, collection: str | None = None) -> dict[str, Any]:
+    """按文件名删除文档及其在向量库中的全部数据（子块、父块、元信息）。
+
+    Args:
+        file_name: 源文件名。
+        collection: 集合名前缀，None 时取配置的默认前缀 rag.collection_prefix。
+
+    Returns:
+        {status: 'ok', doc_ids} / {status: 'not_found', err_msg} / {status: 'error', err_msg}。
+    """
+    coll: Collections = _resolve_collections(collection)
+    try:
+        doc_ids: list[str] = _database.find_doc_ids_by_name(coll, file_name)
+        if not doc_ids:
+            return {"status": "not_found", "err_msg": f"未找到文档: {file_name}"}
+        _database.delete_docs(coll, doc_ids)
+        return {"status": "ok", "doc_ids": doc_ids}
+    except Exception as e:
+        logger.error("删除文档失败 (%s): %s", file_name, e)
+        return {"status": "error", "err_msg": str(e)}

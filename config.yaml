@@ -11,10 +11,13 @@ base:
 rag:
   collection_prefix: rag                              # 集合名前缀
   llm:
-    chat_model: deepseek-v4.1-flash                   # RAG 问答模型名
-    base_url: https://dashscope.aliyuncs.com/compatible-mode/v1    # OpenAI 兼容端点
-    api_key_env: API_KEY                              # 读取 API KEY 的环境变量名
-  model_dir: E:\\models                               # 本地模型根目录
+    # chat_model: deepseek-v4.1-flash                   # RAG 问答模型名
+    # base_url: https://dashscope.aliyuncs.com/compatible-mode/v1    # OpenAI 兼容端点
+    # api_key_env: API_KEY                              # 读取 API KEY 的环境变量名
+    chat_model: qwen3.8-max
+    base_url: https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1    # 阿里云 Token Plan 订阅模型
+    api_key_env: TOKEN_PLAN_API_KEY
+  model_dir: D:\\ai-project\\models                   # 本地模型根目录
   embedding:
     dense_model: BAAI/bge-large-zh-v1.5               # 稠密向量模型
     sparse_model: Qdrant/bm25                         # 稀疏向量（BM25）模型

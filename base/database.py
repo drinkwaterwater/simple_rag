@@ -354,3 +354,105 @@ class Database:
                 continue
             result[str(point.payload["doc_id"])] = point.payload
         return result
+
+    def list_doc_names(self, coll: Collections) -> list[str]:
+        """列出知识库中所有已索引文档的文件名。
+
+        Args:
+            coll: 三张集合表的名称集合。
+
+        Returns:
+            按字典序排序的文件名列表，集合不存在时返回空列表。
+        """
+        name: str = coll.meta
+        client: QdrantClient = get_qdrant()
+        if not client.collection_exists(name):
+            return []
+        names: list[str] = []
+        offset: models.PointId | None = None
+        while True:
+            points, offset = client.scroll(
+                collection_name=name,
+                limit=256,
+                offset=offset,
+                with_payload=["file_name"],
+                with_vectors=False,
+            )
+            for point in points:
+                if point.payload and point.payload.get("file_name"):
+                    names.append(str(point.payload["file_name"]))
+            if offset is None:
+                break
+        return sorted(names)
+
+    def find_doc_ids_by_name(self, coll: Collections, file_name: str) -> list[str]:
+        """按文件名在元信息集合中查找文档 doc_id。
+
+        Args:
+            coll: 三张集合表的名称集合。
+            file_name: 源文件名。
+
+        Returns:
+            命中的 doc_id 列表，未命中返回空列表。
+        """
+        name: str = coll.meta
+        client: QdrantClient = get_qdrant()
+        if not client.collection_exists(name):
+            return []
+        doc_ids: list[str] = []
+        offset: models.PointId | None = None
+        while True:
+            points, offset = client.scroll(
+                collection_name=name,
+                scroll_filter=models.Filter(
+                    must=[
+                        models.FieldCondition(
+                            key="file_name",
+                            match=models.MatchValue(value=file_name),
+                        ),
+                    ],
+                ),
+                limit=256,
+                offset=offset,
+                with_payload=["doc_id"],
+                with_vectors=False,
+            )
+            for point in points:
+                if point.payload and point.payload.get("doc_id"):
+                    doc_ids.append(str(point.payload["doc_id"]))
+            if offset is None:
+                break
+        return doc_ids
+
+    def delete_docs(self, coll: Collections, doc_ids: list[str]) -> None:
+        """按 doc_id 删除文档在 chunks / parents / meta 三张集合中的全部数据。
+
+        Args:
+            coll: 三张集合表的名称集合。
+            doc_ids: 待删除的文档标识列表，空列表时不做任何操作。
+        """
+        if not doc_ids:
+            return
+        client: QdrantClient = get_qdrant()
+        chunk_filter: models.Filter = models.Filter(
+            must=[
+                models.FieldCondition(
+                    key="doc_id",
+                    match=models.MatchAny(any=doc_ids),
+                ),
+            ],
+        )
+        for name in (coll.chunks, coll.parents):
+            if client.collection_exists(name):
+                client.delete(
+                    collection_name=name,
+                    points_selector=models.FilterSelector(filter=chunk_filter),
+                )
+        if client.collection_exists(coll.meta):
+            client.delete(
+                collection_name=coll.meta,
+                points_selector=models.PointIdsList(
+                    points=[_doc_point_id(d) for d in doc_ids],
+                ),
+            )
+        logger.info("已删除 %d 个文档的全部数据: %s", len(doc_ids), ", ".join(doc_ids))

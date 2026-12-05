@@ -1,10 +1,11 @@
-"""RAG 交互式命令行：/index 索引文档、/ask 检索问答，支持命令与文件路径补全。"""
+"""RAG 交互式命令行：/index 索引、/ask 问答、/list 列举文档、/delete 删除文档，支持补全。"""
 from __future__ import annotations
 
 import itertools
 import os
 import sys
 import threading
+import unicodedata
 from pathlib import Path
 from typing import Any, Iterator
 
@@ -24,7 +25,12 @@ except Exception as e:
     print(f"Qdrant 连接或集合初始化失败，请确认服务已启动（docker compose up -d）: {e}", file=sys.stderr)
     sys.exit(1)
 
-_COMMANDS: list[str] = ["/index", "/ask", "/help", "/exit"]
+_COMMANDS: list[str] = ["/index", "/ask", "/list", "/delete", "/help", "/exit"]
+
+
+def _display_width(text: str) -> int:
+    """计算字符串在终端的显示列宽，CJK 全角字符按 2 列计。"""
+    return sum(2 if unicodedata.east_asian_width(ch) in "WF" else 1 for ch in text)
 
 
 class _Spinner:
@@ -47,7 +53,7 @@ class _Spinner:
             if self._stop.is_set():
                 break
             line: str = f"\r{ch} {self._message}"
-            self._width = len(line)
+            self._width = _display_width(line)
             sys.stderr.write(line)
             sys.stderr.flush()
             self._stop.wait(0.1)
@@ -123,7 +129,7 @@ def _complete_path(word: str) -> Iterator[Completion]:
 
 
 class RagCompleter(Completer):
-    """交互式命令补全器：补全斜杠命令，并为 /index 补全文件路径。"""
+    """交互式命令补全器：补全斜杠命令，为 /index 补全文件路径、/delete 补全文档名。"""
 
     def get_completions(
         self, document: Document, complete_event: Any
@@ -148,10 +154,20 @@ class RagCompleter(Completer):
                     if cmd.startswith(stripped):
                         yield Completion(cmd, start_position=-len(stripped))
             return
-        # 已给出命令：仅 /index 对文件路径参数进行补全
+        # 已给出命令：/index 补全文件路径，/delete 补全知识库中的文档名
         cmd, _, _ = stripped.partition(" ")
         if cmd == "/index":
             yield from _complete_path(_current_word(text))
+        elif cmd == "/delete":
+            word: str = _current_word(text)
+            low_word: str = word.lower()
+            try:
+                names: list[str] = rag.list_docs()
+            except Exception:
+                return
+            for name in names:
+                if name.lower().startswith(low_word):
+                    yield Completion(name, start_position=-len(word))
 
 
 def _do_index(path_str: str) -> None:
@@ -223,15 +239,52 @@ def _do_ask(query: str) -> None:
             spinner.stop()
 
 
+def _do_list() -> None:
+    """列举知识库中已索引的文档文件名并打印。"""
+    try:
+        names: list[str] = rag.list_docs()
+    except Exception as e:
+        print(f"列举文档失败: {e}", file=sys.stderr)
+        return
+    if not names:
+        print("知识库为空，可用 /index <文件路径> 索引文档。")
+        return
+    print(f"知识库共 {len(names)} 个文档:")
+    for name in names:
+        print(f"  {name}")
+
+
+def _do_delete(file_name: str) -> None:
+    """按文件名删除文档及其全部数据并打印结果。
+
+    Args:
+        file_name: 命令后的文件名串（自动去除首尾空白与引号）。
+    """
+    file_name = file_name.strip().strip('"').strip("'")
+    if not file_name:
+        print("用法: /delete <文件名>", file=sys.stderr)
+        return
+    result: dict[str, Any] = rag.delete_doc(file_name)
+    status: str = result.get("status", "error")
+    if status == "ok":
+        print(f"已删除文档 {file_name}。")
+    elif status == "not_found":
+        print(f"未找到文档: {file_name}，可用 /list 查看知识库中的文档名。", file=sys.stderr)
+    else:
+        print(f"删除失败: {result.get('err_msg', '未知错误')}", file=sys.stderr)
+
+
 def _print_help() -> None:
     """打印可用命令说明。"""
     print(
         "可用命令:\n"
         "  /index <文件路径>            索引文档，标题自动取文件名\n"
         "  /ask <问题>                检索并流式生成答案\n"
+        "  /list                      列举知识库中的文档文件名\n"
+        "  /delete <文件名>           按文件名删除文档及其全部数据\n"
         "  /help                      显示本帮助\n"
         "  /exit                      退出（也可按 Ctrl+D）\n"
-        "提示: 输入 / 后按 Tab 补全命令；/index 时按 Tab 补全文件路径。"
+        "提示: 输入 / 后按 Tab 补全命令；/index 补全文件路径；/delete 补全文档名。"
     )
 
 
@@ -260,7 +313,7 @@ def main() -> int:
         try:
             line: str = session.prompt(
                 "rag> ",
-                bottom_toolbar=" /index 索引  /ask 问答  /help 帮助  /exit 退出 ",
+                bottom_toolbar=" /index 索引  /ask 问答  /list 列举  /delete 删除  /help 帮助  /exit 退出 ",
             )
         except KeyboardInterrupt:
             continue
@@ -280,6 +333,10 @@ def main() -> int:
                 _do_index(rest)
             elif cmd == "/ask":
                 _do_ask(rest)
+            elif cmd == "/list":
+                _do_list()
+            elif cmd == "/delete":
+                _do_delete(rest)
             elif cmd == "/help":
                 _print_help()
             elif cmd in ("/exit", "/quit"):

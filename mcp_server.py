@@ -8,6 +8,7 @@ from fastmcp import FastMCP
 
 from base.config import get_section
 
+print("正在加载 RAG 资源，首次运行可能需要数分钟，请稍候……", file=sys.stderr)
 import rag
 
 try:

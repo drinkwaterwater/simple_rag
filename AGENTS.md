@@ -44,8 +44,10 @@ pip install -r requirements.txt -i https://mirrors.aliyun.com/pypi/simple
 python cli.py                                 # 启动交互式命令行（rag> 提示符）
 #   交互命令：/index <文件路径>          索引文档
 #             /ask <问题>               检索问答
+#             /list                     列举知识库中的文档文件名
+#             /delete <文件名>          按文件名删除文档及其全部数据
 #             /help  查看帮助    /exit  退出
-#   输入 / 后按 Tab 补全命令；/index 时按 Tab 补全文件路径
+#   输入 / 后按 Tab 补全命令；/index 补全文件路径；/delete 补全文档名
 python mcp_server.py                          # 启动 MCP 服务，端点 http://ip:port/mcp
 ```
 
@@ -70,7 +72,7 @@ MCP 提供两个工具：`index_doc`（索引）与 `retrieve`（检索并生成
 ## 架构说明
 
 - **base 层**：导入 `base` 包即按 config → log → database 顺序完成全局单例初始化（幂等）。`base/database.py` 集中全部数据层能力：客户端全局唯一（`init_database` / `get_qdrant`），`Database` 类封装集合管理、向量读写、混合检索与文档元信息。
-- **rag 层**：导入 `rag` 包即加载全部模型（各模型加载前向 stderr 打印中文进度提示，便于确认正在加载哪个模型）并向两条链路注入依赖（模块级单例 + `set_dependencies`）。对外暴露 `index_doc`、`retrieve`、`list_collections`、`init_storage` 四个函数，其中 `index_doc`/`retrieve` 接受可选的 `collection` 前缀（None 时回退配置默认前缀），`init_storage()` 供入口启动时连接 Qdrant 并确保默认集合就绪。
+- **rag 层**：导入 `rag` 包即加载全部模型（各模型加载前向 stderr 打印中文进度提示，便于确认正在加载哪个模型）并向两条链路注入依赖（模块级单例 + `set_dependencies`）。对外暴露 `index_doc`、`retrieve`、`list_docs`、`delete_doc`、`list_collections`、`init_storage` 六个函数，其中 `index_doc`/`retrieve`/`list_docs`/`delete_doc` 接受可选的 `collection` 前缀（None 时回退配置默认前缀），`list_docs` 列举已索引文档文件名，`delete_doc` 按文件名删除文档在三张集合中的全部数据，`init_storage()` 供入口启动时连接 Qdrant 并确保默认集合就绪。
 - **节点观测**：`rag/trace.py` 的 `NodeTraceHandler`（基于 LangGraph/LangChain 回调）统一采集两条链路各节点耗时，链路结束时由 `report()` 写入日志文件（不在终端显示）；新增观测维度只需实现 `NodeObserver` 协议。
 - **索引链路**：`load → dedup → chunk → embed → index`。三张集合表名由集合名前缀派生（`{前缀}_chunks/_parents/_meta`；CLI 取 `rag.collection_prefix`，MCP 由调用方传入）：子块向量写入 chunks 集合，父块文本写入 parents 集合，文档元信息（doc_id、title、source_path、file_name、content_hash、chunk_num、created_at）写入 meta 集合（一文档一点，title 自动取文件名，查重也在该集合进行）。
 - **检索链路**：`rewrite → embed → hybrid_search → rerank → backfill → generate`。`retrieve(streaming=True)` 返回事件迭代器（chunk / done / error）；非流式一次性返回结果字典（含 answer）。
